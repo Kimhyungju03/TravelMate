@@ -259,13 +259,32 @@ class TravelAgent(
         var response = chat.sendMessage(userText)
         Log.d(TAG, "$modelName answered in ${System.currentTimeMillis() - started}ms, calls=${response.functionCalls.map { it.name }}")
         var rounds = 0
-        while (response.functionCalls.isNotEmpty() && rounds < MAX_TOOL_ROUNDS) {
-            rounds++
-            val results = response.functionCalls.map { call -> runTool(call) }
-            onStatus("AI가 결과를 정리하고 있어요…")
-            started = System.currentTimeMillis()
-            response = chat.sendMessage(content(role = "user") { results.forEach { part(it) } })
-            Log.d(TAG, "$modelName answered in ${System.currentTimeMillis() - started}ms, calls=${response.functionCalls.map { it.name }}")
+        val called = mutableSetOf<String>()
+        suspend fun runToolLoop() {
+            while (response.functionCalls.isNotEmpty() && rounds < MAX_TOOL_ROUNDS) {
+                rounds++
+                called += response.functionCalls.map { it.name }
+                val results = response.functionCalls.map { call -> runTool(call) }
+                onStatus("AI가 결과를 정리하고 있어요…")
+                started = System.currentTimeMillis()
+                response = chat.sendMessage(content(role = "user") { results.forEach { part(it) } })
+                Log.d(TAG, "$modelName answered in ${System.currentTimeMillis() - started}ms, calls=${response.functionCalls.map { it.name }}")
+            }
+        }
+        runToolLoop()
+
+        // 안전장치: 가벼운 모델이 도구를 부르지 않고 "저장했어요"라고만 말하는 일이 있다.
+        // 일정을 저장했다고 하면서 save_itinerary를 안 불렀으면, 실제로 저장하라고 한 번 더 요청한다.
+        val text = response.text.orEmpty()
+        val claimsSaved = Regex("(일정|계획).{0,30}(저장했|저장해 ?(두|놓)었|저장되었|저장됐)").containsMatchIn(text)
+        if (claimsSaved && SAVE_ITINERARY !in called) {
+            Log.w(TAG, "model claimed to save itinerary without calling the tool; asking it to call save_itinerary")
+            onStatus("일정을 저장하고 있어요…")
+            response = chat.sendMessage(
+                "방금 일정을 저장했다고 했지만 save_itinerary 도구를 호출하지 않아서 실제로는 저장되지 않았어. " +
+                    "방금 말한 일정 전체로 지금 save_itinerary를 호출해서 저장하고, 결과를 짧게 알려 줘."
+            )
+            runToolLoop()
         }
 
         return response.text?.trim().takeUnless { it.isNullOrEmpty() }
@@ -414,6 +433,7 @@ class TravelAgent(
         appendLine("[규칙]")
         appendLine("- 사용자의 취향(예산, 동행, 관심사, 이동 수단)이 부족하면 일정을 만들기 전에 짧게 1~2가지만 물어봐.")
         appendLine("- 일정을 만들거나 고치면 반드시 save_itinerary 도구로 여행 기간 전체 일정을 저장해. 날짜는 여행 기간 안에서만 써.")
+        appendLine("- save_itinerary를 실제로 호출하기 전에는 절대 '저장했다'고 말하지 마. 글로만 일정을 쓰면 앱에 저장되지 않아.")
         appendLine("- 첫날은 한국에서 출발해 도착하는 이동 시간을, 마지막 날은 귀국 이동을 고려해 일정을 가볍게 짜.")
         appendLine("- 저장한 뒤에는 일정을 전부 다시 나열하지 말고, 핵심만 3~5줄로 요약하고 '일정' 탭에서 볼 수 있다고 알려줘.")
         appendLine("- 항공편을 물으면 search_flights 도구로 찾아. 출발 공항을 모르면 인천(ICN)으로 가정하고 그렇게 말해. 인원은 [여행 정보]나 대화에서 알 수 있으면 쓰고, 모르면 먼저 물어봐.")
