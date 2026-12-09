@@ -201,3 +201,4 @@ Android Studio에서 **Sync Now** 후 ▶ 실행 → 회원가입 → 여행 추
 ## 📄 발표 자료
 
 - [발표자료 (PPTX)](docs/TravelMate_발표자료.pptx)
+- [발표 대본 · 시연 영상 시나리오](docs/발표대본.md)
