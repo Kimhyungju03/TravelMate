@@ -6,24 +6,27 @@
 
 - 발표자료: [docs/TravelMate_발표자료.pptx](docs/TravelMate_발표자료.pptx)
 - 발표 대본: [docs/발표대본.md](docs/발표대본.md)
-- 시연 영상 (3:20): [docs/TravelMate_시연영상.mp4](docs/TravelMate_시연영상.mp4)
+- 시연 영상 (4:03): [docs/TravelMate_시연영상.mp4](docs/TravelMate_시연영상.mp4)
 
 <a href="docs/TravelMate_시연영상.mp4"><img src="docs/images/video_poster.png" width="200" alt="시연 영상"></a>
 
-> 시연 영상은 에뮬레이터를 스크립트로 조작해 녹화했습니다. adb 입력이 한글을 지원하지 않아 질문은 영어로 입력했고, 응답과 UI는 한국어입니다. 모델 응답 대기 구간은 편집으로 잘라냈습니다.
+> 시연 영상은 에뮬레이터를 스크립트로 조작해 녹화했습니다. adb 입력이 한글을 지원하지 않아 여행 이름·목적지는 영어로 입력했고, AI에게 보내는 질문은 빠른 요청 버튼으로 넣었습니다. 모델 응답 대기 구간은 편집으로 잘라냈습니다.
 
 ## Screenshots
 
-| 대화 | 일정 | 예약 |
-|:---:|:---:|:---:|
-| <img src="docs/images/02_ai_chat.png" width="200"> | <img src="docs/images/03_itinerary.png" width="200"> | <img src="docs/images/04_bookings.png" width="200"> |
+| 여행 목록 | 대화 + 대시보드 | 일정 | 결제 확인 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/01_trip_list.png" width="180"> | <img src="docs/images/07_dashboard.png" width="180"> | <img src="docs/images/03_itinerary.png" width="180"> | <img src="docs/images/08_confirm.png" width="180"> |
+| **토스 테스트 결제창** | **예약 완료** | **지도 길찾기** | |
+| <img src="docs/images/05_toss_payment.png" width="180"> | <img src="docs/images/04_bookings.png" width="180"> | <img src="docs/images/06_directions.png" width="180"> | |
 
 ## 기능
 
 - 이메일 로그인, 여행·대화·일정·예약을 사용자별로 Firestore에 저장
 - 대화로 일정 생성·수정 → 날짜별 일정 탭에 반영
+- 대화 화면 상단에 접고 펼치는 대시보드 (D-day, 일정·예약 현황, 최근 찾은 항공권·숙소 바로 예약)
 - 항공권 검색 (Duffel test mode), 환율 적용해 원화로 표시
-- 항공편 선택 → 탑승객 입력 → 토스페이먼츠 테스트 결제 → Duffel 발권
+- 항공편 선택 → 탑승객 입력 → 결제 확인 창 → 토스페이먼츠 테스트 결제 → Duffel 발권
 - 숙소 검색 (OpenStreetMap) + 앱 내 모의 예약
 - 국내 대중교통 경로 (ODsay)
 - 일정 항목에서 Google 지도 길찾기 (이전 장소 → 해당 장소)
@@ -134,7 +137,7 @@ app/src/main/java/com/cookandroid/travelmate/
 ## 구현 메모
 
 - **모델 선택.** 무료 구간에서 `gemini-3.8-flash`가 40초 이상 걸리는 경우가 잦아 `gemini-3.5-flash-lite`를 기본으로 두고, 타임아웃(40초)·429·503이면 다른 모델로 넘깁니다. 무료 할당량은 모델별로 따로 잡힙니다. 재시도 시 같은 tool 호출은 캐시된 결과를 재사용해 항공권을 중복 검색하지 않습니다.
-- **Tool 호출 누락.** flash-lite가 `save_itinerary`를 호출하지 않고 "저장했다"고만 답하는 경우가 있어, 응답에 저장 표현이 있는데 호출 기록이 없으면 한 번 더 호출을 요청합니다.
+- **Tool 호출 누락.** flash-lite가 `save_itinerary`를 호출하지 않고 "저장했다"고만 답하거나 일정을 글로만 나열하는 경우가 있어, 저장 표현이 있거나 도구 호출 없이 시각(12:00 등)이 여러 개 적힌 답이면 한 번 더 호출을 요청합니다. 동행·관심사 중 하나라도 알면 되묻지 말고 바로 만들도록 system prompt도 조정했습니다.
 - **도구 오류 노출.** 도구가 실패하면 모델이 "점검 중" 같은 말로 둘러대는 경향이 있어, `ok:false`와 오류 메시지를 그대로 전달하도록 system prompt에 명시했습니다.
 - **좌표 변환.** Android Geocoder가 "인천공항"을 연안여객터미널로 잡는 문제가 있어 국내 주요 공항은 좌표를 고정했습니다.
 - **결제 WebView.** 카드사 인증 페이지가 `window.open`과 서드파티 쿠키를 쓰기 때문에 `onCreateWindow` 팝업 처리, 쿠키 허용, mixed content 허용이 필요했습니다. 토스는 `.local` 도메인의 successUrl을 거부해 `example.com` 하위 주소를 쓰고, 해당 URL은 WebView에서 가로챕니다.

@@ -274,14 +274,18 @@ class TravelAgent(
         runToolLoop()
 
         // 안전장치: 가벼운 모델이 도구를 부르지 않고 "저장했어요"라고만 말하는 일이 있다.
-        // 일정을 저장했다고 하면서 save_itinerary를 안 불렀으면, 실제로 저장하라고 한 번 더 요청한다.
+        // 일정을 저장했다고 하거나 "1일차 …"처럼 일정을 글로만 써 놓고 save_itinerary를 안 불렀으면,
+        // 실제로 저장하라고 한 번 더 요청한다.
         val text = response.text.orEmpty()
         val claimsSaved = Regex("(일정|계획).{0,30}(저장했|저장해 ?(두|놓)었|저장되었|저장됐)").containsMatchIn(text)
-        if (claimsSaved && SAVE_ITINERARY !in called) {
-            Log.w(TAG, "model claimed to save itinerary without calling the tool; asking it to call save_itinerary")
+        // 도구를 하나도 안 부르고 시각(12:00 등)을 여러 개 적은 답이면 일정을 글로만 쓴 것으로 본다.
+        val writesPlan = called.isEmpty() && text.contains("일정") &&
+            Regex("\\d{1,2}:\\d{2}").findAll(text).count() >= 4
+        if ((claimsSaved || writesPlan) && SAVE_ITINERARY !in called) {
+            Log.w(TAG, "model wrote or claimed an itinerary without calling the tool; asking it to call save_itinerary")
             onStatus("일정을 저장하고 있어요…")
             response = chat.sendMessage(
-                "방금 일정을 저장했다고 했지만 save_itinerary 도구를 호출하지 않아서 실제로는 저장되지 않았어. " +
+                "방금 일정을 글로만 쓰고 save_itinerary 도구를 호출하지 않아서 앱에 저장되지 않았어. " +
                     "방금 말한 일정 전체로 지금 save_itinerary를 호출해서 저장하고, 결과를 짧게 알려 줘."
             )
             runToolLoop()
@@ -431,7 +435,7 @@ class TravelAgent(
         }
         appendLine()
         appendLine("[규칙]")
-        appendLine("- 사용자의 취향(예산, 동행, 관심사, 이동 수단)이 부족하면 일정을 만들기 전에 짧게 1~2가지만 물어봐.")
+        appendLine("- 사용자의 취향(동행, 관심사)을 전혀 모를 때만 일정을 만들기 전에 짧게 1~2가지 물어봐. 동행이나 관심사 중 하나라도 말했거나 '알아서' 해 달라고 하면 묻지 말고 바로 일정을 만들어 저장해. 출발 공항은 따로 말이 없으면 인천(ICN)으로 가정해.")
         appendLine("- 일정을 만들거나 고치면 반드시 save_itinerary 도구로 여행 기간 전체 일정을 저장해. 날짜는 여행 기간 안에서만 써.")
         appendLine("- save_itinerary를 실제로 호출하기 전에는 절대 '저장했다'고 말하지 마. 글로만 일정을 쓰면 앱에 저장되지 않아.")
         appendLine("- 첫날은 한국에서 출발해 도착하는 이동 시간을, 마지막 날은 귀국 이동을 고려해 일정을 가볍게 짜.")
