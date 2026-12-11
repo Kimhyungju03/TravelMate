@@ -150,7 +150,3 @@ app/src/main/java/com/cookandroid/travelmate/
 | 오프라인 | 미지원 | Room 캐시 |
 | 예약 취소 | 미구현 (Duffel 취소 API는 테스트로 확인) | 취소·환불 흐름 추가 |
 | 테스트 | 자동화 테스트 없음 | 입력 검증, agent 루프 단위 테스트 |
-
----
-
-2022145026 김형주
