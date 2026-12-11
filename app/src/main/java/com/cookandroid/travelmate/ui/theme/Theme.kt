@@ -1,58 +1,82 @@
 package com.cookandroid.travelmate.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+private val LightColors = lightColorScheme(
+    primary = SkyBlue,
     onPrimary = Color.White,
+    primaryContainer = SkyBlueSoft,
+    onPrimaryContainer = SkyBlueDeep,
+    secondary = Mint,
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    secondaryContainer = MintSoft,
+    onSecondaryContainer = Color(0xFF0B6B5A),
+    tertiary = Sunny,
+    background = Canvas,
+    onBackground = Ink,
+    surface = Color.White,
+    onSurface = Ink,
+    surfaceVariant = Color(0xFFF2F4F6),
+    onSurfaceVariant = InkSub,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFF2F4F6),
+    outline = Line,
+    outlineVariant = Line,
 )
 
+private val DarkColors = darkColorScheme(
+    primary = NightBlue,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF1E2B4A),
+    onPrimaryContainer = Color(0xFFCFDDFF),
+    secondary = Mint,
+    onSecondary = Color(0xFF00382D),
+    secondaryContainer = Color(0xFF103A33),
+    onSecondaryContainer = MintSoft,
+    tertiary = Sunny,
+    background = NightBg,
+    onBackground = Color(0xFFF2F4F6),
+    surface = NightCard,
+    onSurface = Color(0xFFF2F4F6),
+    surfaceVariant = Color(0xFF242A34),
+    onSurfaceVariant = Color(0xFFA5AEBB),
+    surfaceContainer = NightCard,
+    surfaceContainerHigh = NightCard,
+    surfaceContainerHighest = Color(0xFF242A34),
+    outline = NightLine,
+    outlineVariant = NightLine,
+)
+
+private val AppShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
+/**
+ * 앱 테마. 안드로이드 12+의 '배경화면 색 자동 적용(dynamic color)'은 끄고
+ * 항상 TravelMate 브랜드 색(블루 + 민트)을 쓴다.
+ */
 @Composable
 fun TravelMateTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = Typography,
-        content = content
+        shapes = AppShapes,
+        content = content,
     )
 }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -32,6 +31,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.cookandroid.travelmate.ui.common.Badge
+import com.cookandroid.travelmate.ui.common.dday
+import com.cookandroid.travelmate.ui.common.tripPeriod
+import com.cookandroid.travelmate.ui.theme.TripGradient
 import com.cookandroid.travelmate.data.Trip
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,29 +72,42 @@ fun TripListScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("내 여행") },
+                title = {},
                 actions = { TextButton(onClick = onSignOut) { Text("로그아웃") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) {
-                Text("+", style = MaterialTheme.typography.headlineMedium)
-            }
+            ExtendedFloatingActionButton(
+                onClick = { showAdd = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                text = { Text("새 여행", fontWeight = FontWeight.Bold) },
+                icon = { Text("+", style = MaterialTheme.typography.titleLarge) },
+            )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        if (trips.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("$email 님, 아직 여행이 없어요.\n+ 버튼으로 첫 여행을 추가하세요.")
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                Column(Modifier.padding(bottom = 4.dp)) {
+                    Text("안녕하세요 👋", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (trips.isEmpty()) "어디로 떠나볼까요?" else "다가오는 여행 ${trips.size}개",
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            if (trips.isEmpty()) {
+                item { EmptyTrips(onAdd = { showAdd = true }) }
+            } else {
                 items(trips, key = { it.id }) { trip ->
                     TripCard(trip, onOpen = { onOpenTrip(trip.id) }, onDelete = { pendingDelete = trip })
                 }
@@ -116,23 +143,65 @@ fun TripListScreen(
 }
 
 @Composable
+private fun EmptyTrips(onAdd: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("✈️", fontSize = 48.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("아직 계획한 여행이 없어요", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "여행을 만들면 AI가 일정·항공권·숙소까지 챙겨 줘요",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onAdd, shape = RoundedCornerShape(50)) { Text("첫 여행 만들기") }
+        }
+    }
+}
+
+@Composable
 private fun TripCard(trip: Trip, onOpen: () -> Unit, onDelete: () -> Unit) {
-    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    val badge = dday(trip.startDate, trip.endDate)
+    Card(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        // 그라데이션 머리: 목적지를 크게, 오른쪽 위에 D-day
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(120.dp)
+                .background(TripGradient)
+                .padding(18.dp),
+        ) {
+            if (badge.isNotEmpty()) Badge(badge, Modifier.align(Alignment.TopEnd))
+            Column(Modifier.align(Alignment.BottomStart)) {
+                Text(trip.destination, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                Text(tripPeriod(trip.startDate, trip.endDate), color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(trip.title, style = MaterialTheme.typography.titleMedium)
-                Text(trip.destination, style = MaterialTheme.typography.bodyMedium)
-                Text("${trip.startDate} ~ ${trip.endDate}", style = MaterialTheme.typography.bodySmall)
-                if (trip.memo.isNotBlank()) {
-                    Text(trip.memo, style = MaterialTheme.typography.bodySmall)
-                }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    if (trip.itinerary.isEmpty()) "눌러서 AI와 일정 짜기 →" else "일정 ${trip.itinerary.size}일 저장됨 →",
+                    if (trip.itinerary.isEmpty()) "🗓 AI와 일정 짜기" else "🗓 일정 ${trip.itinerary.size}일 완성",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
-            TextButton(onClick = onDelete) { Text("삭제") }
+            TextButton(onClick = onDelete) { Text("삭제", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

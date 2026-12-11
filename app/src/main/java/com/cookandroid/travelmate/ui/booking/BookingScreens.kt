@@ -1,6 +1,9 @@
 package com.cookandroid.travelmate.ui.booking
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,13 +99,26 @@ fun BookingsTab(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(bookings, key = { it.id }) { b ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${b.airline} · ${statusLabel(b.status)}", style = MaterialTheme.typography.titleMedium)
-                        b.slices.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Card(
+                    Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 1.dp),
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                (if (b.kind == "hotel") "🏨 " else "✈️ ") + b.airline,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatusChip(b.status)
+                        }
+                        b.slices.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Text(
                             if (b.kind == "hotel") "총 ${won(b.amountKrw)} (예상가)" else "${won(b.amountKrw)}  (${b.totalAmount} ${b.currency})",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                         if (b.kind == "hotel") {
                             Text("숙소 · 대표 투숙객 1명 입력", style = MaterialTheme.typography.bodySmall)
@@ -126,11 +142,14 @@ fun BookingsTab(
                                 if (b.errorMessage.isNotBlank()) {
                                     Text(b.errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Row {
-                                    Button(onClick = { onCheckout(b.id) }) {
-                                        Text(if (b.kind == "hotel") "투숙객 입력 & 결제" else "탑승객 입력 & 결제")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // 만료된 예약은 결제할 수 없으니 버튼을 숨기고 삭제만 남긴다
+                                    if (!expired) {
+                                        Button(onClick = { onCheckout(b.id) }, shape = RoundedCornerShape(50)) {
+                                            Text(if (b.kind == "hotel") "투숙객 입력 & 결제" else "탑승객 입력 & 결제")
+                                        }
                                     }
-                                    TextButton(onClick = { onDelete(b.id) }) { Text("삭제") }
+                                    TextButton(onClick = { onDelete(b.id) }) { Text("삭제", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                             }
                             "confirmed" -> {
@@ -200,6 +219,26 @@ fun PassengerFormScreen(
     var email by draft::email
     var phone by draft::phone
     var problem by remember { mutableStateOf<String?>(null) }
+    // 결제 직전 확인: 검사를 통과한 탑승객 목록과 '개발용 건너뛰기'인지 여부
+    var confirm by remember { mutableStateOf<Pair<List<TravelApi.PassengerInfo>, Boolean>?>(null) }
+
+    confirm?.let { (passengers, simulate) ->
+        PaymentConfirmDialog(
+            booking = booking,
+            people = passengers.size,
+            simulate = simulate,
+            onConfirm = {
+                confirm = null
+                problem = if (simulate) {
+                    onSimulate?.invoke(passengers)
+                } else {
+                    val contact = forms.first().let { "${it.familyName} ${it.givenName}" }
+                    onSubmit(passengers, contact)
+                }
+            },
+            onDismiss = { confirm = null },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -303,22 +342,21 @@ fun PassengerFormScreen(
                 onClick = {
                     val result = validate(forms, email, phone)
                     problem = result.first
-                    result.second?.let { passengers ->
-                        val contact = forms.first().let { "${it.familyName} ${it.givenName}" }
-                        problem = onSubmit(passengers, contact)
-                    }
+                    result.second?.let { passengers -> confirm = passengers to false }
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("${won(booking.amountKrw)} 테스트 결제하기") }
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+            ) { Text("${won(booking.amountKrw)} 결제하기", style = MaterialTheme.typography.titleMedium) }
 
             if (BuildConfig.DEBUG && onSimulate != null) {
                 androidx.compose.material3.OutlinedButton(
                     onClick = {
                         val result = validate(forms, email, phone)
                         problem = result.first
-                        result.second?.let { passengers -> problem = onSimulate(passengers) }
+                        result.second?.let { passengers -> confirm = passengers to true }
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 ) { Text("결제창 건너뛰고 발권 (개발용)") }
                 Text(
                     "에뮬레이터에는 카드사·백신 앱이 없어 결제창을 끝까지 진행할 수 없어요. 이 버튼은 결제가 된 것으로 치고 Duffel 테스트 발권만 해요.",
@@ -364,4 +402,68 @@ private fun validate(
         )
     }
     return null to result
+}
+
+/** 결제 직전에 금액과 내용을 한 번 더 보여 주고 확인받는 창. */
+@Composable
+private fun PaymentConfirmDialog(
+    booking: Booking,
+    people: Int,
+    simulate: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val hotel = booking.kind == "hotel"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (simulate) "이대로 발권할까요?" else "이대로 결제할까요?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(won(booking.amountKrw), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(if (hotel) "🏨 ${booking.airline}" else "✈️ ${booking.airline}", style = MaterialTheme.typography.titleSmall)
+                    booking.slices.take(if (hotel) 2 else 2).forEach {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        if (hotel) "대표 투숙객 1명" else "탑승객 ${people}명",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    if (simulate) "개발용 버튼이라 결제창 없이 바로 발권해요. 실제 돈은 나가지 않아요."
+                    else "토스 테스트 결제창으로 이동해요. 테스트 결제라 실제 돈은 나가지 않아요.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, shape = RoundedCornerShape(50)) { Text(if (simulate) "발권하기" else "결제하기") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("다시 볼게요") } },
+    )
+}
+
+/** 예약 상태 배지: 확정은 민트, 결제 대기는 파랑, 실패는 빨강. */
+@Composable
+private fun StatusChip(status: String) {
+    val (bg, fg) = when (status) {
+        "confirmed" -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        "failed" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    Text(
+        statusLabel(status),
+        modifier = Modifier.background(bg, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+        color = fg,
+        style = MaterialTheme.typography.labelMedium,
+    )
 }

@@ -146,6 +146,7 @@ fun TravelMateApp(
                     onInputRestored = detail::inputRestored,
                     status = status,
                     bookingCount = bookings.size,
+                    bookings = bookings,
                     tab = tab,
                     onTabChange = { tab = it },
                     bookingsContent = {
